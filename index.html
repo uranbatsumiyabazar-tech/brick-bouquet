@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Brick Bouquet</title>
 <style>
-html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 42%,#29202a 0%,#120f18 48%,#07070c 100%);overflow:hidden;touch-action:none}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 42%,#1b1720 0%,#0d0b12 48%,#050509 100%);overflow:hidden;touch-action:none}
 canvas{display:block;width:100%;height:100%}
 p{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));margin:0;padding:9px 15px;border:1px solid rgba(255,230,240,.16);border-radius:30px;background:rgba(18,13,22,.48);backdrop-filter:blur(12px);color:#f7e8ef;font:12px/1.3 system-ui,sans-serif;letter-spacing:.08em;opacity:.88;pointer-events:none;white-space:nowrap}
 </style>
@@ -30,13 +30,13 @@ p{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-ar
 const V=THREE.Vector3,rnd=Math.random,PI=Math.PI;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),sm=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));
-R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.12;
+R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.82;
 document.body.appendChild(R.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,1,400);
-scene.add(new THREE.HemisphereLight(0xfff4f7,0x493044,.92));
-const fillLight=new THREE.PointLight(0xffd4e3,.55,180);fillLight.position.set(0,38,34);scene.add(fillLight);
-const dl1=new THREE.DirectionalLight(0xffffff,.9);dl1.position.set(30,50,40);scene.add(dl1);
-const dl2=new THREE.DirectionalLight(0xffc8dc,.45);dl2.position.set(-40,10,-20);scene.add(dl2);
+scene.add(new THREE.HemisphereLight(0xfff4f7,0x493044,.68));
+const fillLight=new THREE.PointLight(0xffd4e3,.38,180);fillLight.position.set(0,38,34);scene.add(fillLight);
+const dl1=new THREE.DirectionalLight(0xffffff,.68);dl1.position.set(30,50,40);scene.add(dl1);
+const dl2=new THREE.DirectionalLight(0xffc8dc,.28);dl2.position.set(-40,10,-20);scene.add(dl2);
 const B=new THREE.Group();scene.add(B);
 
 // ---------- voxel model (S = bricks per world unit; ?s=1..3) ----------
