@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Brick Bouquet</title>
+<style>
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 42%,#29202a 0%,#120f18 48%,#07070c 100%);overflow:hidden;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+p{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));margin:0;padding:9px 15px;border:1px solid rgba(255,230,240,.16);border-radius:30px;background:rgba(18,13,22,.48);backdrop-filter:blur(12px);color:#f7e8ef;font:12px/1.3 system-ui,sans-serif;letter-spacing:.08em;opacity:.88;pointer-events:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<p>A little garden, built brick by brick · drag to turn</p>
+<script>
+(function(){
+  const sources = [
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
+  ];
+  function loadThree(i){
+    return new Promise((resolve,reject)=>{
+      if(window.THREE){resolve();return;}
+      if(i>=sources.length){reject(new Error('3D library could not be loaded. Please open this file while connected to the internet.'));return;}
+      const s=document.createElement('script'); s.src=sources[i]; s.onload=resolve;
+      s.onerror=()=>{s.remove();loadThree(i+1).then(resolve,reject);}; document.head.appendChild(s);
+    });
+  }
+  loadThree(0).then(()=>{
+const V=THREE.Vector3,rnd=Math.random,PI=Math.PI;
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),sm=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.12;
+document.body.appendChild(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,1,400);
+scene.add(new THREE.HemisphereLight(0xfff4f7,0x493044,.92));
+const fillLight=new THREE.PointLight(0xffd4e3,.55,180);fillLight.position.set(0,38,34);scene.add(fillLight);
+const dl1=new THREE.DirectionalLight(0xffffff,.9);dl1.position.set(30,50,40);scene.add(dl1);
+const dl2=new THREE.DirectionalLight(0xffc8dc,.45);dl2.position.set(-40,10,-20);scene.add(dl2);
+const B=new THREE.Group();scene.add(B);
+
+// ---------- voxel model (S = bricks per world unit; ?s=1..3) ----------
+const S=Math.max(1,Math.min(3,+new URLSearchParams(location.search).get('s')||2)),st=1/S;
+const vox=new Map(),K=(x,y,z)=>(x+256)+(y+64)*512+(z+256)*262144;
+const putG=(x,y,z,c)=>vox.set(K(x,y,z),[x,y,z,c]);
+const putW=(x,y,z,c)=>putG(Math.round(x*S),Math.round(y*S),Math.round(z*S),c);
+const putIf=(x,y,z,c)=>{if(!vox.has(K(Math.round(x*S),Math.round(y*S),Math.round(z*S))))putW(x,y,z,c)};
+const ball=(x,y,z,r,c,f)=>{const n=Math.ceil(r*S),X=Math.round(x*S),Y=Math.round(y*S),Z=Math.round(z*S);
+  for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)for(let k=-n;k<=n;k++)if(i*i+j*j+k*k<=r*r*S*S&&!(f&&vox.has(K(X+i,Y+j,Z+k))))putG(X+i,Y+j,Z+k,c)};
+function scan(H,fn){const o=new V,n=Math.ceil(H*S);for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)for(let k=-n;k<=n;k++){o.set(i/S,j/S,k/S);fn(o,i,j,k)}}
+const hh=(i,j,k,m)=>((((i*7+j*13+k*5)%m)+m)%m);
+const PH=26,DR=15,ctr=new V(0,PH,0),PK=0xf7a8c0;
+// white vase bag (pouch) with soft folds
+const Rp=y=>y>11?2.6:2.6+3.2*Math.sin(PI*(y+1)/12);
+for(let gy=0;gy<=12*S;gy++){const y=gy/S,R0=Rp(y),lim=Math.ceil((R0+2)*S);
+  for(let gx=-lim;gx<=lim;gx++)for(let gz=-lim;gz<=lim;gz++){const x=gx/S,z=gz/S,r=Math.hypot(x,z),th=Math.atan2(z,x),f=Math.sin(th*6+y*.8),R=R0+.35*f+(y>9?.3*Math.sin(th*11):0);
+    if(r<=R&&(r>R-1.1||gy<=1))putG(gx,gy,gz,f<-.4?0xe9e6e8:(gy<=1?0xdedade:0xffffff))}}
+// flaring ruffled paper (cream, pleated) with pink mesh on the back
+const Pp=y=>2.4+13.1*Math.pow(clamp((y-12)/14),.8);
+for(let gy=11*S;gy<=PH*S;gy++){const y=gy/S,t=clamp((y-12)/14),R0=Pp(y),lim=Math.ceil((R0+4)*S);
+  for(let gx=-lim;gx<=lim;gx++)for(let gz=-lim;gz<=lim;gz++){const x=gx/S,z=gz/S,r=Math.hypot(x,z),th=Math.atan2(z,x),s1=Math.sin(th*7+y*.15),R=R0+(1.4*s1+.5*Math.sin(th*13-y*.2))*t;
+    if(r<=R&&r>R-1.5)putG(gx,gy,gz,(((gx>>1)+(gy>>1))&1)==0&&z<3&&y>14?0xf7a9c3:(s1<-.5?0xe9d6bb:(Math.floor(y/2)&1?(s1>.55?0xfff8ee:0xfbf1e4):(s1>.55?0xf7ead8:0xf1e2cc))))}}
+// ribbon around the neck, big bow, long tails over the bag
+for(let gy=Math.round(11.2*S);gy<=12.8*S;gy++)for(let gx=-4*S;gx<=4*S;gx++)for(let gz=-4*S;gz<=4*S;gz++){const r=Math.hypot(gx,gz)/S;if(r<=3.1&&r>1.9)putG(gx,gy,gz,PK)}
+const zr=(x,y)=>Math.sqrt(Math.max(0,(y>11?3.1:Rp(y)+.6)**2-x*x))+.3,p2=(x,y,z,c)=>{putW(x,y,z,c);putW(x,y,z+st,c)};
+for(const s of[-1,1]){
+  for(let x=.8;x<=8;x+=st)for(let y=10.3;y<=15;y+=st){const d=((x-4.6)/3.6)**2+((y-12.6)/2.2)**2;if(d<1&&d>.28)p2(s*x,y,zr(s*x,12)+.6,PK)}
+  for(let t=0;t<9;t+=st*.5)for(let w=-.5;w<=.5;w+=st){const x=s*(1+t*.12+Math.sin(t*.7)*.4)+w,y=11.2-t;p2(x,y,zr(x,y)+.2,PK)}}
+ball(0,12.4,zr(0,12)+.6,1.1,PK);
+// green dome base
+for(let gx=-DR*S;gx<=DR*S;gx++)for(let gy=(PH-1)*S;gy<=(PH+DR)*S;gy++)for(let gz=-DR*S;gz<=DR*S;gz++){
+  const d=Math.hypot(gx/S,gy/S-PH,gz/S);if(d<=DR&&d>DR-1.8)putG(gx,gy,gz,[0x2e7d32,0x1b5e20,0x388e3c][rnd()*3|0])}
+// leaves
+for(let i=0;i<11;i++){const th=i*.571+rnd()*.3,cx=Math.cos(th),sz=Math.sin(th),w=new V(cx*.85,.55,sz*.85).normalize(),q=new V(-sz,0,cx);
+  for(let t=0;t<=10;t+=st*.6){const hw=2.4*Math.sin(PI*t/10)+.5;
+    for(let s=-hw;s<=hw;s+=st*.6){const x=cx*DR+w.x*t+q.x*s,y=PH-1+w.y*t,z=sz*DR+w.z*t+q.z*s;
+      putW(x,y,z,Math.abs(s)<.4?0x66bb6a:(Math.abs(Math.abs(s)-hw*.6)<.15?0x43a047:0x2e7d32));putW(x,y-st,z,0x1b5e20)}}}
+// back pink mesh fan + front cream flaps
+for(let gy=PH*S;gy<=(PH+16)*S;gy++){const y=gy/S,hw=9+(y-PH)*.7;
+  for(let gx=Math.round(-hw*S);gx<=hw*S;gx++){if(((gx>>1)+(gy>>1))&1)continue;const x=gx/S,z=-DR+1-(y-PH)*.35+x*x*.012;putIf(x,y,z,0xf7a9c3);putIf(x,y,z+st,0xf7a9c3)}}
+for(const s of[-1,1])for(let a=0;a<=13;a+=st*.6)for(let b=0;b<=10;b+=st*.6){
+  const x=s*(11+a*.9),y=PH-5+a*.4+b*.5,z=2+b*.9+a*.1,c=(Math.round(a*2)+Math.round(b*2))&1?0xfbf1e4:0xf1e2cc;putW(x,y,z,c);putW(x,y-st,z,c)}
+// fine pleat ridges and a delicate champagne-gold edge on the wrapping
+for(let q=0;q<22;q++){
+  const th=q*PI/11;
+  for(let y=13;y<=PH+14;y+=st){
+    const t=(y-13)/27,rr=2.5+13.2*Math.pow(clamp(t),.82);
+    const x=Math.cos(th)*rr,z=Math.sin(th)*rr;
+    for(let k=0;k<2;k++)putIf(x,y,z+k*st, q%3===0?0xfff8ed:0xe9d8c9);
+  }
+}
+for(let q=0;q<90;q++){
+  const th=q*2*PI/90,rr=15.2+.7*Math.sin(th*7);
+  putIf(Math.cos(th)*rr,PH+14,Math.sin(th)*rr,0xd8b878);
+}
+// ---- flowers ----
+function fr(d){const u=new V(0,1,0).cross(d);if(u.length()<.3)u.set(1,0,0).cross(d);u.normalize();return[u,d.clone().cross(u)]}
+function bloom(c,d,pr,sw,nb){const[u,v]=fr(d),off=rnd()*6.28;
+  scan(nb*sw+2,(o,i,j,k)=>{const a=o.dot(d),r=Math.sqrt(Math.max(0,o.lengthSq()-a*a)),ph=Math.atan2(o.dot(v),o.dot(u));
+    const bw=(r+.7*Math.sin(3*ph+r*1.3+off))/sw,band=Math.max(0,Math.floor(bw));if(band>=nb||a<-1.5)return;
+    const f=((bw%1)+1)%1,top=3.2-band*.7+f*.7+.15*Math.sin(ph*9+band);if(a>top||a<top-1.4)return;
+    let idx=Math.min(2,band+1);if(f<.2)idx--;else if(f>.8)idx++;
+    putW(c.x+o.x,c.y+o.y,c.z+o.z,pr[clamp(idx,0,2)])})}
+function star(c,d,n,L,pw,pc,tc,cen){const[u,v]=fr(d),off=rnd()*6.28;
+  scan(L+2,(o,i,j,k)=>{const a=o.dot(d),r=Math.sqrt(Math.max(0,o.lengthSq()-a*a)),ph=Math.atan2(o.dot(v),o.dot(u))+off;
+    const pr=L*Math.pow(Math.abs(Math.cos(n*ph/2)),pw)+.9;if(r>pr||Math.abs(a-1.1*Math.sin(clamp(r/L)*2.6))>.5)return;
+    let col=r>pr-1.2?tc:(Math.abs(Math.sin(n*ph/2))<.1&&r>1.5?tc:pc);for(const[cr,cl]of cen)if(r<cr){col=cl;break}
+    if(r<1.5&&hh(i,j,k,3)==0)col=0xf0c060;putW(c.x+o.x,c.y+o.y,c.z+o.z,col)})}
+function anth(c,d){const[u,v]=fr(d),an=rnd()*6.28,ca=Math.cos(an),sa=Math.sin(an);
+  scan(7,(o)=>{const a=o.dot(d),x0=o.dot(u),y0=o.dot(v),X=(x0*ca-y0*sa)/4.4,Y=(x0*sa+y0*ca)/4.4+.15,h=(X*X+Y*Y-1)**3-X*X*Y**3;
+    if(h>0||Math.abs(a-.035*(x0*x0+y0*y0))>.5)return;
+    putW(c.x+o.x,c.y+o.y,c.z+o.z,h>-.1?0xffd6e4:Math.abs(X)<.04?0xee7fa6:0xf7a1bf)});
+  for(let t=1;t<=7;t+=st){const l=t*.8+.8;ball(c.x+d.x*l+u.x*t*.4,c.y+d.y*l+u.y*t*.4,c.z+d.z*l+u.z*t*.4,.5,t>5?0xf2c94c:0xf6e7a8)}}
+function orchid(c,d){const[u,v]=fr(d),off=rnd()*6.28;
+  scan(7,(o)=>{const a=o.dot(d),x=o.dot(u),y=o.dot(v),r=Math.hypot(x,y);let col=-1;
+    if(r<2){if(Math.abs(a-.6)<.5)col=r<1?0xf9d56e:0xe0508a}
+    else for(let q=0;q<5;q++){const an=off+q*1.2566,dd=Math.hypot(x-Math.cos(an)*3.3,y-Math.sin(an)*3.3);
+      if(dd<=2.8&&Math.abs(a-.3*Math.cos(dd))<.5){col=dd>2?0xf8bbd0:(dd<.8?0xfce4ec:0xffffff);break}}
+    if(col>=0)putW(c.x+o.x,c.y+o.y,c.z+o.z,col)})}
+function spire(th,lean,len,cs){const cx=Math.cos(th),sz=Math.sin(th),b=new V(cx*DR*.8,PH+DR*.55,sz*DR*.8),w=new V(cx*lean,1,sz*lean).normalize();
+  for(let t=0;t<=len;t+=.3){const p=b.clone().addScaledVector(w,t);ball(p.x,p.y,p.z,.4,0x2e7d32)}
+  for(let t=7;t<=len;t+=.9){const p=b.clone().addScaledVector(w,t),rr=1.5*(1-(t-7)/(len-7)*.6);
+    for(let q=0;q<4;q++){const an=q*1.57+t*.9;ball(p.x+Math.cos(an)*rr,p.y,p.z+Math.sin(an)*rr,.75,cs[(q+Math.floor(t))%3])}}}
+const BL=[0x7c9cf0,0xaec6ff,0xe3ebff],PU=[0xb39ddb,0xd1c4e9,0xf3e8ff];
+spire(2.7,.5,17,BL);spire(3.6,.55,14,BL);spire(5.9,.5,11,PU);spire(.4,.45,10,PU);
+const FN={
+ peony:(c,d)=>bloom(c,d,[0xec407a,0xf48fb1,0xf8bbd0],1.5,3),
+ dahlia:(c,d)=>bloom(c,d,[0xe8745c,0xf5a08a,0xffc9b5],1.15,4),
+ rose:(c,d)=>bloom(c,d,[0xd6537f,0xf08aa8,0xffc4d6],1.2,3),
+ gerbera:(c,d)=>star(c,d,14,6,1.1,0xf48fb1,0xffc4d8,[[1.5,0x7b1f4b],[2.6,0xc2638f]]),
+ clem:(c,d)=>star(c,d,6,5.2,1.3,0xb39ddb,0xd1c4e9,[[1.2,0xffffff]]),
+ lis:(c,d)=>star(c,d,5,4.5,.65,0xfffdf5,0xffe0ec,[[1,0xcddc39]]),orchid,anth};
+const TY=['peony','dahlia','gerbera','rose','orchid','dahlia','peony','anth','gerbera','clem','rose','peony','dahlia','lis','gerbera','orchid','rose','clem','peony','dahlia'];
+const FLAT=['orchid','anth','clem','lis'],NF=20,cm=Math.cos(1.4),fl=[];
+for(let i=0;i<NF;i++){const p=Math.acos(1-(1-cm)*(i+.5)/NF),t=i*2.39996,d=new V(Math.sin(p)*Math.cos(t),Math.cos(p),Math.sin(p)*Math.sin(t)),f=FLAT.includes(TY[i]);
+  fl.push([f,d,d.clone().multiplyScalar(DR+(f?1.5:.8)).add(ctr),TY[i]])}
+fl.forEach(f=>{if(!f[0])FN[f[3]](f[2],f[1])});fl.forEach(f=>{if(f[0])FN[f[3]](f[2],f[1])});
+// lily (stargazer): six arched, spotted petals + long curved stamens
+function lily(c,d){const[u,v]=fr(d),off=rnd()*1.05;
+  scan(8.5,(o,i,j,k)=>{const a=o.dot(d),r=Math.sqrt(Math.max(0,o.lengthSq()-a*a)),ph=Math.atan2(o.dot(v),o.dot(u))+off;
+    if(r<1.5&&a<=0&&a>-3){putW(c.x+o.x,c.y+o.y,c.z+o.z,0x7cb342);return}
+    const cs=Math.cos(3*ph),pr=7*Math.pow(Math.abs(cs),1.15)+.9;if(r>pr)return;
+    const ac=1.6*Math.sin(clamp(r/6.6)*3)+(cs<0?1:0);if(Math.abs(a-ac)>.55)return;
+    const mid=Math.abs(Math.sin(3*ph))<.18&&r<6,spot=r>2.5&&r<5.8&&!mid&&hh(i,j,k,7)==0;
+    let col=r<3.4?0xf06292:0xe91e63;if(r<1.9)col=0xcddc39;else if(r>pr-1.2)col=0xffe0ec;else if(mid)col=0xf8bbd0;else if(spot)col=0x880e4f;
+    putW(c.x+o.x,c.y+o.y,c.z+o.z,col)});
+  for(let s=0;s<6;s++){const an=s*1.047+off,ca=Math.cos(an),sa=Math.sin(an);
+    for(let t=1;t<=8;t+=st){const al=t*.85+.5,rd=t*.28+t*t*.02;
+      ball(c.x+d.x*al+(u.x*ca+v.x*sa)*rd,c.y+d.y*al+(u.y*ca+v.y*sa)*rd,c.z+d.z*al+(u.z*ca+v.z*sa)*rd,.28,t>=7?0x6d2c10:0xd8e6a0)}}
+  for(let t=1;t<=9;t+=st)ball(c.x+d.x*(t*.9+.4),c.y+d.y*(t*.9+.4),c.z+d.z*(t*.9+.4),.3,t>8.5?0xf9e04b:0x7cb342)}
+// individually sculpted layered petals: softly cupped, rounded tips and warm pollen centres
+function petalDetail(c,d,colors,count=9,scale=1){
+  const [u,v]=fr(d),phase=rnd()*PI*2;
+  for(let layer=0;layer<2;layer++){
+    const n=count+(layer?2:0),rad=layer?1.35:2.15,reach=layer?2.35:3.05;
+    for(let q=0;q<n;q++){
+      const an=phase+q*2*PI/n+(layer?.18:0),ca=Math.cos(an),sa=Math.sin(an);
+      scan(4.5*scale,(o,i,j,k)=>{
+        const x=o.dot(u),y=o.dot(v),z=o.dot(d);
+        const along=x*ca+y*sa,side=-x*sa+y*ca;
+        const xx=along-rad*scale, yy=side;
+        const ellipse=(xx/(reach*scale))**2+(yy/(1.32*scale))**2;
+        const cup=.22*Math.cos(Math.min(1,Math.abs(xx)/(reach*scale))*PI/2);
+        if(ellipse<=1 && Math.abs(z-(.25+cup-.12*ellipse))<.62*scale){
+          const edge=ellipse>.78, mid=ellipse<.24;
+          const col=mid?colors[0]:(edge?colors[2]:colors[1]);
+          putW(c.x+o.x,c.y+o.y,c.z+o.z,col);
+        }
+      });
+    }
+  }
+  ball(c.x,c.y,c.z,.95*scale,0xe6a83e);
+  for(let q=0;q<12;q++){
+    const an=q*PI/6,rr=1.05*scale;
+    ball(c.x+u.x*Math.cos(an)*rr+v.x*Math.sin(an)*rr,
+         c.y+u.y*Math.cos(an)*rr+v.y*Math.sin(an)*rr,
+         c.z+u.z*Math.cos(an)*rr+v.z*Math.sin(an)*rr,.22*scale,0xffe29a);
+  }
+}
+function leafSprig(c,d,len=7){
+  const [u,v]=fr(d);
+  for(let side of [-1,1]){
+    for(let t=1;t<=len;t+=.35){
+      const p=t/len,center=c.clone().addScaledVector(d,t*.45);
+      const width=1.9*Math.sin(PI*p);
+      for(let w=-width;w<=width;w+=.45){
+        const pt=center.clone().addScaledVector(u,w*side).addScaledVector(v,w*.18);
+        putIf(pt.x,pt.y,pt.z,Math.abs(w)<.35?0x9acb78:(side>0?0x4d9658:0x367747));
+      }
+    }
+  }
+}
+// centre crown: big lily on top, ring of red roses alternating with lilies
+{const items=[[0,0,1]];for(let k=0;k<6;k++)items.push([.8,k*PI/3+.3,k%2]);
+ items.forEach(([p,t,L])=>{const d=new V(Math.sin(p)*Math.cos(t),Math.cos(p),Math.sin(p)*Math.sin(t)),c=d.clone().multiplyScalar(DR+(L?2:1.4)).add(ctr);
+   L?lily(c,d):bloom(c,d,[0x7a0c1c,0xc2182b,0xe84a5f],1.25,3)})}
+// bring the main blooms forward with layered petals, tiny pollen and fresh leaf sprigs
+fl.forEach((f,i)=>{
+  if(!f[0]){
+    const palette = f[3]==='dahlia'?[0xe8745c,0xf6a18b,0xffd1bf]:
+      f[3]==='rose'?[0xc83f70,0xf08eaa,0xffcbd9]:
+      f[3]==='peony'?[0xe94b83,0xf59fbd,0xffd0df]:
+      f[3]==='gerbera'?[0xe982aa,0xf6b6ce,0xffdce8]:
+      [0xb39ddb,0xd9c9f1,0xf5edff];
+    petalDetail(f[2],f[1],palette, f[3]==='dahlia'?11:9, f[3]==='dahlia'?.82:1);
+  }
+  if(i%2===0)leafSprig(f[2].clone().add(new V(0,-2,0)),f[1].clone().add(new V(.2,.1,0)).normalize(),5.5);
+});
+// fillers (only into empty space): lime umbels + pink buds
+for(let i=0;i<9;i++){const p=Math.acos(1-rnd()*(1-Math.cos(1.5))),t=rnd()*6.28,d=new V(Math.sin(p)*Math.cos(t),Math.cos(p),Math.sin(p)*Math.sin(t)),c=d.clone().multiplyScalar(DR+3).add(ctr);
+  scan(4,(o,a,b,e)=>{const q=o.dot(d),r=Math.sqrt(Math.max(0,o.lengthSq()-q*q));
+    if(r<=3.6&&q>=0&&q<=1&&hh(a,b,e,3)!=0)putIf(c.x+o.x,c.y+o.y,c.z+o.z,(a+b+e)&1?0xdcedc8:0xaed581)})}
+for(let i=0;i<18;i++){const p=Math.acos(1-rnd()*(1-Math.cos(1.5))),t=rnd()*6.28,c=new V(Math.sin(p)*Math.cos(t),Math.cos(p),Math.sin(p)*Math.sin(t)).multiplyScalar(DR+3.2).add(ctr);
+  ball(c.x,c.y,c.z,.9,rnd()<.6?0xf06292:0xf8bbd0,true)}
+
+// ---------- instanced bricks + studs (build animation runs on the GPU) ----------
+const list=[...vox.values()],n=list.length,U={value:0};
+const mat=new THREE.MeshPhongMaterial({shininess:80,specular:0x555555});
+mat.onBeforeCompile=sh=>{sh.uniforms.uG=U;sh.vertexShader=sh.vertexShader
+  .replace('#include <common>',`#include <common>
+attribute vec3 aOff;attribute vec2 aRot;attribute float aDel;uniform float uG;
+mat3 rotM(vec2 r){float cx=cos(r.x),sx=sin(r.x),cy=cos(r.y),sy=sin(r.y);return mat3(cy,0.,-sy,0.,1.,0.,sy,0.,cy)*mat3(1.,0.,0.,0.,cx,sx,0.,-sx,cx);}`)
+  .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+float e=clamp((uG-aDel)/.3,0.,1.);float kk=pow(1.-e,3.);mat3 RM=rotM(aRot*kk);objectNormal=RM*objectNormal;`)
+  .replace('#include <begin_vertex>',`#include <begin_vertex>
+transformed=RM*(transformed*clamp(e*4.,.0001,1.))+aOff*kk;`)};
+const sIdx=[];list.forEach((b,i)=>{if(!vox.has(K(b[0],b[1]+1,b[2])))sIdx.push(i)});
+const bricks=new THREE.InstancedMesh(new THREE.BoxGeometry(.96*st,.96*st,.96*st),mat,n);
+const studs=new THREE.InstancedMesh(new THREE.CylinderGeometry(.3*st,.3*st,.22*st,10).translate(0,.61*st,0),mat,sIdx.length);
+bricks.frustumCulled=studs.frustumCulled=false;
+const A=n,aO=new Float32Array(n*3),aR=new Float32Array(n*2),aD=new Float32Array(n),cc=new THREE.Color(),D=new THREE.Object3D();
+list.forEach((b,i)=>{aO.set([(rnd()-.5)*50,20+rnd()*40,(rnd()-.5)*50],i*3);aR.set([rnd()*9,rnd()*9],i*2);aD[i]=b[1]*st/47*.6+rnd()*.18;
+  D.position.set(b[0]*st,b[1]*st-20,b[2]*st);D.updateMatrix();bricks.setMatrixAt(i,D.matrix);cc.setHex(b[3]).offsetHSL(0,0,(rnd()-.5)*.05);bricks.setColorAt(i,cc)});
+const sO=new Float32Array(sIdx.length*3),sR=new Float32Array(sIdx.length*2),sD=new Float32Array(sIdx.length);
+sIdx.forEach((i,j)=>{const b=list[i];sO.set(aO.subarray(i*3,i*3+3),j*3);sR.set(aR.subarray(i*2,i*2+2),j*2);sD[j]=aD[i];
+  D.position.set(b[0]*st,b[1]*st-20,b[2]*st);D.updateMatrix();studs.setMatrixAt(j,D.matrix);cc.setHex(b[3]).offsetHSL(0,0,(rnd()-.5)*.05);studs.setColorAt(j,cc)});
+const IA=THREE.InstancedBufferAttribute;
+bricks.geometry.setAttribute('aOff',new IA(aO,3));bricks.geometry.setAttribute('aRot',new IA(aR,2));bricks.geometry.setAttribute('aDel',new IA(aD,1));
+studs.geometry.setAttribute('aOff',new IA(sO,3));studs.geometry.setAttribute('aRot',new IA(sR,2));studs.geometry.setAttribute('aDel',new IA(sD,1));
+B.add(bricks,studs);
+
+// ---------- brick butterfly ----------
+const bf=new THREE.Group(),bg=new THREE.BoxGeometry(.95,.5,.95),sg=new THREE.CylinderGeometry(.28,.28,.2,10),mc={};
+function bk(g,x,y,z,c){const m=mc[c]||(mc[c]=new THREE.MeshPhongMaterial({color:c,shininess:80}));
+  const a=new THREE.Mesh(bg,m);a.position.set(x,y,z);const s=new THREE.Mesh(sg,m);s.position.set(x,y+.35,z);g.add(a,s)}
+const WU=["..1111.",".112211","1112211",".111111","..1111."],WL=[".1111","11211",".111."],wp=[];
+[-1,1].forEach(s=>{const p=new THREE.Group();
+  WU.forEach((row,r)=>[...row].forEach((ch,c)=>{if(ch!='.')bk(p,s*(c+1),0,r-5,ch=='2'?0xffffff:0x1e88e5)}));
+  WL.forEach((row,r)=>[...row].forEach((ch,c)=>{if(ch!='.')bk(p,s*(c+1),0,r,ch=='2'?0xffffff:0x42a5f5)}));
+  bf.add(p);wp.push([p,s])});
+for(let z=-3;z<=4;z++)bk(bf,0,0,z,0x263238);
+bk(bf,1,.5,-4,0x263238);bk(bf,-1,.5,-4,0x263238);
+bf.scale.setScalar(2/S);scene.add(bf);
+
+// ---------- loop ----------
+function resize(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+let drag=0,down=false,lx=0;
+addEventListener('pointerdown',e=>{down=true;lx=e.clientX});
+addEventListener('pointerup',()=>down=false);
+addEventListener('pointermove',e=>{if(down){drag+=(e.clientX-lx)*.01;lx=e.clientX}});
+const T0=performance.now(),LOOP=22;let lastG=-1;
+function frame(now){
+  const time=(now-T0)/1000,t=time%LOOP;
+  const g=t<6?clamp(t/5.5*1.1,0,1.1):t>16.5?clamp((LOOP-t)/5.5*1.1,0,1.1):1.1;
+  U.value=g;
+  const k=Math.max(0,sm(8,10.5,t)-sm(12.5,15.5,t));
+  const th=Math.tan(.3491),dist=31/(th*Math.min(1,cam.aspect));
+  const ly=2+7*k;cam.position.set(0,ly+8*(1-k),dist*(1-.6*k));cam.lookAt(0,ly,0);
+  B.rotation.y=time*.4+drag;
+  const w=time*.7,dx=-26*Math.sin(w),dz=20*Math.cos(w);
+  bf.position.set(26*Math.cos(w),4+5*Math.sin(time*1.3),20*Math.sin(w));
+  bf.rotation.y=Math.atan2(-dx,-dz);bf.rotation.z=.15*Math.sin(time*1.3);
+  const f=.15+.9*Math.abs(Math.sin(time*14));wp.forEach(([p,s])=>p.rotation.z=s*f);
+  R.render(scene,cam);requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+  }).catch(err=>{
+    const msg=document.createElement('div');
+    msg.style.cssText='position:fixed;inset:0;display:grid;place-items:center;padding:28px;background:#120f18;color:#fff;font:16px/1.6 system-ui;text-align:center';
+    msg.textContent='Цэцгийн 3D дүрслэл ачаалж чадсангүй. Интернэтээ асаагаад файлыг Safari эсвэл Chrome дээр дахин нээнэ үү.';
+    document.body.appendChild(msg);
+  });
+})();
+</script>
+</body>
+</html>

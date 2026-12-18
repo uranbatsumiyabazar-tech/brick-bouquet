@@ -1,0 +1,7 @@
+{
+  "name": "flowers-for-suvdaa",
+  "private": true,
+  "scripts": {
+    "build": "rm -rf dist && mkdir -p dist && cp index.html dist/index.html"
+  }
+}
